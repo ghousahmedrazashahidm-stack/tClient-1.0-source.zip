@@ -1,0 +1,28 @@
+name: Build Yt Client
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build deb and ipa
+        run: |
+          set -eo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot rsync curl perl git libxml2 zip unzip
+          export THEOS=$HOME/theos
+          git clone --recursive https://github.com/theos/theos.git $THEOS
+          mkdir -p $THEOS/toolchain $THEOS/sdks
+          curl -fL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz | tar -xJ -C $THEOS/toolchain
+          curl -fL https://github.com/theos/sdks/releases/latest/download/iPhoneOS10.3.sdk.tar.xz | tar -xJ -C $THEOS/sdks
+          unzip -o '*.zip'
+          cd YtClient
+          make package FINALPACKAGE=1 THEOS_PLATFORM_DEB_COMPRESSION_TYPE=gzip
+          mkdir -p extracted ipa/Payload
+          dpkg-deb -x packages/*.deb extracted
+          cp -r extracted/Applications/YtClient.app ipa/Payload/
+          (cd ipa && zip -qr ../packages/YtClient-1.0.ipa Payload)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: YtClient
+          path: YtClient/packages/*
